@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student App</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 500px;
+            margin: 40px auto;
+            padding: 0 20px;
+            background: #f0f0f0;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+        }
+
+        form {
+            background: white;
+            padding: 20px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+        }
+
+        input {
+            width: 100%;
+            padding: 8px;
+            margin: 6px 0 14px 0;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+
+        button {
+            padding: 9px 18px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .btn-add {
+            background: #4a90e2;
+            color: white;
+            width: 100%;
+        }
+
+        .btn-delete {
+            background: #e25555;
+            color: white;
+            padding: 5px 12px;
+            font-size: 13px;
+        }
+
+        .student-item {
+            background: white;
+            padding: 12px 16px;
+            margin-bottom: 8px;
+            border-radius: 6px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .student-name { font-weight: bold; color: #333; }
+        .student-email { font-size: 13px; color: #777; }
+
+        .empty { text-align: center; color: #aaa; padding: 20px; }
+
+        .btn-update {
+            background: #f0a500;
+            color: white;
+            padding: 5px 12px;
+            font-size: 13px;
+            margin-right: 6px;
+        }
+
+        .edit-form {
+            background: #f9f9f9;
+            border: 1px solid #ddd;
+            padding: 12px;
+            margin-top: 8px;
+            border-radius: 4px;
+        }
+
+        .edit-form input {
+            margin: 4px 0 10px 0;
+        }
+
+        .btn-save {
+            background: #4a90e2;
+            color: white;
+            margin-right: 6px;
+        }
+
+        .btn-cancel {
+            background: #aaa;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Student Management</h1>
+
+    <form id="studentForm">
+        <label>Name</label>
+        <input type="text" id="name" placeholder="Enter name" required>
+
+        <label>Email</label>
+        <input type="email" id="email" placeholder="Enter email" required>
+
+        <button type="submit" class="btn-add">Add Student</button>
+    </form>
+
+    <h3>Students List</h3>
+    <div id="studentsContainer"></div>
+
+    <script>
+        async function fetchStudents() {
+            try {
+                const res = await fetch('/api/students');
+                const data = await res.json();
+                const container = document.getElementById('studentsContainer');
+                container.innerHTML = '';
+
+                if (data.length > 0) {
+                    data.forEach(s => {
+                        const div = document.createElement('div');
+                        div.id = `student-${s._id}`;
+                        div.className = 'student-item';
+                        div.innerHTML = `
+                            <div>
+                                <div class="student-name">${s.name}</div>
+                                <div class="student-email">${s.email}</div>
+                            </div>
+                            <div>
+                                <button class="btn-update" onclick="showEditForm('${s._id}', '${s.name}', '${s.email}')">Update</button>
+                                <button class="btn-delete" onclick="deleteStudent('${s._id}')">Delete</button>
+                            </div>`;
+                        container.appendChild(div);
+                    });
+                } else {
+                    container.innerHTML = '<div class="empty">No students found.</div>';
+                }
+            } catch (err) {
+                document.getElementById('studentsContainer').innerHTML = '<div class="empty">Error loading students.</div>';
+            }
+        }
+
+        async function deleteStudent(id) {
+            if (!confirm('Delete this student?')) return;
+            const res = await fetch(`/api/students/${id}`, { method: 'DELETE' });
+            if (res.ok) fetchStudents();
+        }
+
+        function showEditForm(id, name, email) {
+            // Remove any existing edit form
+            const existing = document.querySelector('.edit-form');
+            if (existing) existing.remove();
+
+            const div = document.getElementById(`student-${id}`);
+            const form = document.createElement('div');
+            form.className = 'edit-form';
+            form.innerHTML = `
+                <label>Name</label>
+                <input type="text" id="edit-name-${id}" value="${name}">
+                <label>Email</label>
+                <input type="email" id="edit-email-${id}" value="${email}">
+                <button class="btn-save" onclick="updateStudent('${id}')">Save</button>
+                <button class="btn-cancel" onclick="fetchStudents()">Cancel</button>
+            `;
+            div.appendChild(form);
+        }
+
+        async function updateStudent(id) {
+            const name = document.getElementById(`edit-name-${id}`).value;
+            const email = document.getElementById(`edit-email-${id}`).value;
+            const res = await fetch(`/api/students/${id}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, email })
+            });
+            if (res.ok) fetchStudents();
+        }
+
+        document.getElementById('studentForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const body = {
+                name: document.getElementById('name').value,
+                email: document.getElementById('email').value
+            };
+            const res = await fetch('/api/students', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            });
+            if (res.ok) {
+                e.target.reset();
+                fetchStudents();
+            }
+        });
+
+        fetchStudents();
+    </script>
+</body>
+</html>
